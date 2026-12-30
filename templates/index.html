@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retail Big Data Analytics – Hadoop &amp; MapReduce</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263548;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --teal: #176b87;
+      --teal-light: #22a6b3;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #0c2330 0%, #176b87 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { color: #bae6fd; font-size: 0.9rem; margin-top: 0.2rem; }
+    .badge-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .badge {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f0f9ff;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .badge:hover { background: rgba(255, 255, 255, 0.24); }
+    main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.35rem; font-weight: 700; margin-top: 0.35rem; color: #ffffff; }
+    .kpi-sub { font-size: 0.82rem; color: var(--accent); margin-top: 0.2rem; }
+    .kpi-sub.ok { color: var(--success); }
+    .kpi-sub.alert { color: var(--danger); }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.7rem 1.1rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card.full { grid-column: 1 / -1; }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card h2 a {
+      font-size: 0.78rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .chart-box { position: relative; height: 290px; }
+    .report-img {
+      width: 100%;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 0.35rem;
+    }
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1.25rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .arch-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+    .arch-step {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+    }
+    .arch-step .num { color: var(--accent); font-weight: 700; font-size: 0.78rem; }
+    .arch-step h3 { font-size: 0.95rem; margin: 0.25rem 0; }
+    .arch-step p { font-size: 0.82rem; color: var(--muted); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 600px) {
+      .chart-grid, .table-grid { grid-template-columns: 1fr; }
+      header, main { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>Retail Big Data Analytics Dashboard</h1>
+        <p>Use Case 1 · Apache Hadoop HDFS &amp; MapReduce Pipeline (200 Stores · 7 Days)</p>
+      </div>
+      <div class="badge-row">
+        <a class="badge" href="/download/results.txt">Download results.txt</a>
+        <a class="badge" href="/api/data" target="_blank">JSON API</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Total Transactions</div>
+        <div class="kpi-value">{{ "{:,}".format(data.kpis.transactions) }}</div>
+        <div class="kpi-sub">7-day synthetic POS batch</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value">₹{{ "{:,}".format(data.kpis.total_revenue) }}</div>
+        <div class="kpi-sub">Across 200 stores &amp; 5 categories</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Highest Revenue Store</div>
+        <div class="kpi-value">{{ data.kpis.highest_store.name }}</div>
+        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.highest_store.value) }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Lowest Revenue Store</div>
+        <div class="kpi-value">{{ data.kpis.lowest_store.name }}</div>
+        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.lowest_store.value) }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Best-Selling Product</div>
+        <div class="kpi-value">{{ data.kpis.best_product.name }}</div>
+        <div class="kpi-sub">{{ "{:,}".format(data.kpis.best_product.value) }} units sold</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Peak Sales Hour</div>
+        <div class="kpi-value">{{ data.kpis.peak_hour.name }}:00–{{ data.kpis.peak_hour.name }}:59</div>
+        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.peak_hour.value) }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Sales-Drop Alerts (≥10%)</div>
+        <div class="kpi-value">{{ data.kpis.alert_count }}</div>
+        <div class="kpi-sub {{ 'alert' if data.kpis.alert_count > 0 else 'ok' }}">
+          {{ "Action required" if data.kpis.alert_count > 0 else "No critical drops detected" }}
+        </div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="charts">Interactive Charts</button>
+      <button class="tab-btn" data-tab="matplotlib">Matplotlib Reports (PNG)</button>
+      <button class="tab-btn" data-tab="tables">Data Tables &amp; CSV</button>
+      <button class="tab-btn" data-tab="architecture">Architecture &amp; Decisions</button>
+    </div>
+
+    <section id="tab-charts" class="tab-panel active">
+      <div class="chart-grid">
+        <div class="card">
+          <h2>Top 10 Stores by Revenue <a href="/reports/top_stores.csv">CSV</a></h2>
+          <div class="chart-box"><canvas id="storeChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Top 10 Best-Selling Products (Units) <a href="/reports/top_products.csv">CSV</a></h2>
+          <div class="chart-box"><canvas id="productChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Category-wise Revenue</h2>
+          <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Daily Sales Performance <a href="/reports/daily_sales.csv">CSV</a></h2>
+          <div class="chart-box"><canvas id="dailyChart"></canvas></div>
+        </div>
+        <div class="card full">
+          <h2>Revenue by Hour of Day (All 7 Days)</h2>
+          <div class="chart-box"><canvas id="hourlyChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-matplotlib" class="tab-panel">
+      <div class="chart-grid">
+        <div class="card">
+          <h2>Top 10 Stores by Revenue <a href="/reports/store_revenue.png" target="_blank">Open PNG</a></h2>
+          <img class="report-img" src="/reports/store_revenue.png" alt="Store Revenue" />
+        </div>
+        <div class="card">
+          <h2>Top 10 Best-Selling Products <a href="/reports/top_products.png" target="_blank">Open PNG</a></h2>
+          <img class="report-img" src="/reports/top_products.png" alt="Top Products" />
+        </div>
+        <div class="card">
+          <h2>Category-wise Revenue <a href="/reports/category_revenue.png" target="_blank">Open PNG</a></h2>
+          <img class="report-img" src="/reports/category_revenue.png" alt="Category Revenue" />
+        </div>
+        <div class="card">
+          <h2>Revenue by Hour of Day <a href="/reports/hourly_sales.png" target="_blank">Open PNG</a></h2>
+          <img class="report-img" src="/reports/hourly_sales.png" alt="Hourly Sales" />
+        </div>
+        <div class="card full">
+          <h2>Daily Sales Performance <a href="/reports/daily_sales.png" target="_blank">Open PNG</a></h2>
+          <img class="report-img" src="/reports/daily_sales.png" alt="Daily Sales" />
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-tables" class="tab-panel">
+      <div class="table-grid">
+        <div class="card">
+          <h2>Top 10 Stores <a href="/reports/top_stores.csv">Download CSV</a></h2>
+          <table>
+            <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
+            <tbody>
+              {% for row in data.top_stores %}
+              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">₹{{ "{:,}".format(row.value) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Bottom 10 Stores <a href="/reports/bottom_stores.csv">Download CSV</a></h2>
+          <table>
+            <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
+            <tbody>
+              {% for row in data.bottom_stores %}
+              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">₹{{ "{:,}".format(row.value) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Top 10 Best-Selling Products <a href="/reports/top_products.csv">Download CSV</a></h2>
+          <table>
+            <thead><tr><th>#</th><th>Product</th><th class="num">Units Sold</th></tr></thead>
+            <tbody>
+              {% for row in data.top_products %}
+              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">{{ "{:,}".format(row.value) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Daily Sales &amp; Alerts <a href="/reports/daily_sales.csv">Download CSV</a></h2>
+          <table>
+            <thead><tr><th>Date</th><th class="num">Revenue (INR)</th><th class="num">Day-over-Day</th></tr></thead>
+            <tbody>
+              {% for row in data.daily %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td class="num">₹{{ "{:,}".format(row.value) }}</td>
+                <td class="num">
+                  {% if row.change_percent is none %}—
+                  {% else %}{{ "%+.2f"|format(row.change_percent) }}%
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-architecture" class="tab-panel">
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <h2>System Architecture</h2>
+        <div class="arch-steps">
+          <div class="arch-step"><div class="num">STAGE 1</div><h3>Dataset</h3><p>Generate 100,000 7-day POS transactions via <code>generate_dataset.py</code> (seed=42).</p></div>
+          <div class="arch-step"><div class="num">STAGE 2</div><h3>Ingestion</h3><p>Upload CSV into HDFS using <code>hdfs dfs -put</code> (<code>/retail/input/</code>).</p></div>
+          <div class="arch-step"><div class="num">STAGE 3</div><h3>Storage</h3><p>NameNode manages metadata; DataNode stores blocks (1 MiB block-split demo).</p></div>
+          <div class="arch-step"><div class="num">STAGE 4</div><h3>MapReduce</h3><p><code>mapper.py</code> emits 7 metric keys; shuffle/sort groups; <code>reducer.py</code> sums.</p></div>
+          <div class="arch-step"><div class="num">STAGE 5</div><h3>Output</h3><p>Aggregated output written to HDFS and retrieved as <code>results.txt</code>.</p></div>
+          <div class="arch-step"><div class="num">STAGE 6</div><h3>Analytics</h3><p><code>dashboard.py</code> exports 5 PNG charts &amp; 5 CSV reports; Flask serves this UI.</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Management Decisions Based on Results</h2>
+        <table>
+          <thead><tr><th>Analytical Result</th><th>Finding</th><th>Suggested Management Decision</th></tr></thead>
+          <tbody>
+            <tr><td>High revenue stores</td><td>{{ data.kpis.highest_store.name }} (₹{{ "{:,}".format(data.kpis.highest_store.value) }})</td><td>Study successful strategies for replication across other stores.</td></tr>
+            <tr><td>Low revenue stores</td><td>{{ data.kpis.lowest_store.name }} (₹{{ "{:,}".format(data.kpis.lowest_store.value) }})</td><td>Investigate local demand, pricing, and store operations.</td></tr>
+            <tr><td>High-demand products</td><td>{{ data.kpis.best_product.name }} ({{ "{:,}".format(data.kpis.best_product.value) }} units)</td><td>Review inventory allocation after verifying live stock levels.</td></tr>
+            <tr><td>High-revenue categories</td><td>{{ data.categories[0].name }} (₹{{ "{:,}".format(data.categories[0].value) }})</td><td>Prioritize marketing campaigns and stock allocation.</td></tr>
+            <tr><td>Peak sales hour</td><td>{{ data.kpis.peak_hour.name }}:00–{{ data.kpis.peak_hour.name }}:59</td><td>Align staffing schedules to peak demand windows in real store data.</td></tr>
+            <tr><td>Daily sales decline</td><td>{{ data.kpis.alert_count }} alert(s) at 10% threshold</td><td>Investigate any material day-over-day drop before corrective action.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Retail Big Data Analytics Lab (Use Case 1) · Apache Hadoop &amp; MapReduce · Deployed via Flask &amp; Gunicorn on Render
+  </footer>
+
+  <script>
+    const analytics = {{ data | tojson }};
+    const commonColor = "#22a6b3";
+    const gridColor = "rgba(148,163,184,0.14)";
+    const textColor = "#cbd5e1";
+
+    Chart.defaults.color = textColor;
+    Chart.defaults.borderColor = gridColor;
+
+    function fmtINR(v) {
+      if (v >= 1e7) return "₹" + (v / 1e7).toFixed(2) + " Cr";
+      if (v >= 1e5) return "₹" + (v / 1e5).toFixed(1) + " L";
+      return "₹" + v.toLocaleString("en-IN");
+    }
+
+    new Chart(document.getElementById("storeChart"), {
+      type: "bar",
+      data: {
+        labels: analytics.top_stores.map(d => d.name),
+        datasets: [{ label: "Revenue (INR)", data: analytics.top_stores.map(d => d.value), backgroundColor: commonColor, borderRadius: 5 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
+    });
+
+    new Chart(document.getElementById("productChart"), {
+      type: "bar",
+      data: {
+        labels: analytics.top_products.map(d => d.name),
+        datasets: [{ label: "Units Sold", data: analytics.top_products.map(d => d.value), backgroundColor: "#38bdf8", borderRadius: 5 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    new Chart(document.getElementById("categoryChart"), {
+      type: "doughnut",
+      data: {
+        labels: analytics.categories.map(d => d.name),
+        datasets: [{
+          data: analytics.categories.map(d => d.value),
+          backgroundColor: ["#176b87", "#22a6b3", "#38bdf8", "#0ea5e9", "#64748b"],
+          borderColor: "#1e293b",
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmtINR(ctx.raw)}` } } }
+      }
+    });
+
+    new Chart(document.getElementById("dailyChart"), {
+      type: "line",
+      data: {
+        labels: analytics.daily.map(d => d.name),
+        datasets: [{ label: "Daily Revenue", data: analytics.daily.map(d => d.value), borderColor: "#22a6b3", backgroundColor: "rgba(34,166,179,0.2)", fill: true, tension: 0.25, pointRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
+    });
+
+    new Chart(document.getElementById("hourlyChart"), {
+      type: "line",
+      data: {
+        labels: analytics.hourly.map(d => d.name + ":00"),
+        datasets: [{ label: "Hourly Revenue", data: analytics.hourly.map(d => d.value), borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.16)", fill: true, tension: 0.3, pointRadius: 3 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+  </script>
+</body>
+</html>
