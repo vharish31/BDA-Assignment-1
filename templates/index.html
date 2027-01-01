@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Retail Big Data Analytics – Hadoop &amp; MapReduce</title>
+  <title>Retail Big Data Analytics – Dynamic Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #263548;
-      --border: #334155;
+      --bg: #0b1120;
+      --sidebar-bg: #0f172a;
+      --surface: #162033;
+      --surface-2: #1e2c44;
+      --surface-3: #243552;
+      --border: #2a3a54;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
@@ -19,133 +21,475 @@
       --success: #22c55e;
       --danger: #ef4444;
       --warning: #f59e0b;
+      --sidebar-w: 292px;
+      --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
       font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.48;
       min-height: 100vh;
     }
-    header {
-      background: linear-gradient(135deg, #0c2330 0%, #176b87 100%);
-      border-bottom: 1px solid var(--border);
-      padding: 1.5rem 2rem;
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
     }
-    .header-inner {
-      max-width: 1280px;
-      margin: 0 auto;
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 40;
+      transition: transform 0.22s ease;
+    }
+    .sidebar::-webkit-scrollbar { width: 6px; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .sidebar-brand {
+      padding: 1.15rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, #0c2330 0%, #176b87 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .sidebar-brand h2 { font-size: 1rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
+    .sidebar-brand span { display: block; font-size: 0.72rem; color: #bae6fd; }
+    .close-sidebar-btn {
+      display: none;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.25rem 0.55rem;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .sidebar-section {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-heading {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Nav */
+    .nav-list { display: flex; flex-direction: column; gap: 0.25rem; }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { background: var(--surface); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.13);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+    }
+    .nav-icon { width: 1.15rem; text-align: center; font-size: 0.95rem; }
+
+    /* Active Dataset Card */
+    .dataset-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.7rem 0.8rem;
+      font-size: 0.8rem;
+    }
+    .dataset-pill .ds-name {
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dataset-pill .ds-meta { color: var(--muted); font-size: 0.74rem; margin-top: 0.2rem; }
+    .ds-progress {
+      height: 5px;
+      background: var(--surface-3);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+    .ds-progress > div {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal-light), var(--accent));
+      transition: width 0.25s ease;
+    }
+
+    /* Sidebar Filter Inputs */
+    .filter-group { margin-bottom: 0.75rem; }
+    .filter-group:last-child { margin-bottom: 0; }
+    .filter-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+    .mini-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.7rem;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mini-link:hover { text-decoration: underline; }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 0.42rem 0.55rem;
+      font-size: 0.8rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .check-list {
+      max-height: 138px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.35rem 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      color: var(--text);
+      cursor: pointer;
+      padding: 0.1rem 0;
+    }
+    .check-item input { accent-color: var(--accent); cursor: pointer; }
+
+    .sidebar-actions {
+      padding: 0.85rem 1rem;
+      margin-top: auto;
+      position: sticky;
+      bottom: 0;
+      background: var(--sidebar-bg);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.48rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-decoration: none;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-3); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--teal) 0%, #0284c7 100%);
+      border-color: rgba(56,189,248,0.45);
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.12); }
+    .btn-success {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .btn-success:hover { background: #16a34a; }
+    .btn-sm { padding: 0.34rem 0.65rem; font-size: 0.76rem; }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.5rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 1rem;
+      gap: 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 25;
     }
-    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-    header p { color: #bae6fd; font-size: 0.9rem; margin-top: 0.2rem; }
-    .badge-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .badge {
-      background: rgba(255, 255, 255, 0.14);
-      color: #f0f9ff;
-      padding: 0.3rem 0.75rem;
+    .topbar-left { display: flex; align-items: center; gap: 0.75rem; }
+    .menu-btn {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0.4rem 0.65rem;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .topbar h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .topbar p { color: var(--muted); font-size: 0.78rem; }
+    .topbar-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+    .content { padding: 1.35rem 1.5rem 2.5rem; max-width: 1480px; width: 100%; margin: 0 auto; }
+
+    /* Views */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Filter Chips Bar */
+    .chips-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 1rem;
+      min-height: 1.6rem;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(56,189,248,0.14);
+      border: 1px solid rgba(56,189,248,0.35);
+      color: #bae6fd;
+      padding: 0.2rem 0.6rem;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 600;
-      text-decoration: none;
     }
-    .badge:hover { background: rgba(255, 255, 255, 0.24); }
-    main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+    .chip.muted {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    /* KPI Grid */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
     }
     .kpi {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.1rem 1.25rem;
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
     }
-    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .kpi-value { font-size: 1.35rem; font-weight: 700; margin-top: 0.35rem; color: #ffffff; }
-    .kpi-sub { font-size: 0.82rem; color: var(--accent); margin-top: 0.2rem; }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.3rem; font-weight: 700; margin-top: 0.3rem; color: #fff; }
+    .kpi-sub { font-size: 0.78rem; color: var(--accent); margin-top: 0.2rem; }
     .kpi-sub.ok { color: var(--success); }
     .kpi-sub.alert { color: var(--danger); }
-    .tabs {
-      display: flex;
-      gap: 0.5rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      padding: 0.7rem 1.1rem;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      transition: all 0.15s;
-    }
-    .tab-btn:hover { color: var(--text); }
-    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+
+    /* Cards & Grids */
     .chart-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-      gap: 1.25rem;
+      grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+      gap: 1.1rem;
+    }
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1.1rem;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
+      border-radius: var(--radius);
+      padding: 1.15rem;
     }
     .card.full { grid-column: 1 / -1; }
     .card h2 {
-      font-size: 1rem;
+      font-size: 0.96rem;
       font-weight: 600;
-      margin-bottom: 1rem;
+      margin-bottom: 0.9rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
-    .card h2 a {
-      font-size: 0.78rem;
-      color: var(--accent);
-      text-decoration: none;
+    .card h2 .sub-tag {
+      font-size: 0.72rem;
+      color: var(--muted);
       font-weight: 500;
     }
-    .chart-box { position: relative; height: 290px; }
-    .report-img {
-      width: 100%;
-      border-radius: 8px;
-      background: #ffffff;
-      padding: 0.35rem;
+    .chart-box { position: relative; height: 280px; }
+    .report-img { width: 100%; border-radius: 8px; background: #fff; padding: 0.3rem; }
+
+    /* Upload Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.1rem 1.25rem;
+      text-align: center;
+      background: rgba(22, 32, 51, 0.7);
+      cursor: pointer;
+      transition: all 0.18s;
     }
-    .table-grid {
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .dropzone .dz-icon { font-size: 2.2rem; margin-bottom: 0.4rem; }
+    .dropzone h3 { font-size: 1rem; margin-bottom: 0.25rem; }
+    .dropzone p { font-size: 0.82rem; color: var(--muted); }
+    .dz-actions { display: flex; justify-content: center; gap: 0.6rem; margin-top: 0.9rem; flex-wrap: wrap; }
+
+    /* Mapping Grid & Column Selector Chips */
+    .mapping-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-      gap: 1.25rem;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.75rem;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .col-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.4rem;
+    }
+    .col-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.28rem 0.68rem;
+      font-size: 0.77rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .col-chip.selected {
+      background: rgba(34, 166, 179, 0.22);
+      border-color: var(--teal-light);
+      color: #e0f2fe;
+    }
+    .col-chip input { accent-color: var(--accent); }
+
+    .upload-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+
+    /* Step Headers */
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--teal);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-right: 0.4rem;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
     th, td {
-      padding: 0.55rem 0.65rem;
+      padding: 0.52rem 0.65rem;
       text-align: left;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: rgba(15,23,42,0.45);
+    }
+    tbody tr:hover { background: rgba(56,189,248,0.05); }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--success); }
+    .neg { color: var(--danger); }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.8rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Architecture */
     .arch-steps {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 0.85rem;
-      margin-bottom: 1.25rem;
     }
     .arch-step {
       background: var(--surface-2);
@@ -153,301 +497,1157 @@
       border-radius: 10px;
       padding: 0.9rem;
     }
-    .arch-step .num { color: var(--accent); font-weight: 700; font-size: 0.78rem; }
-    .arch-step h3 { font-size: 0.95rem; margin: 0.25rem 0; }
-    .arch-step p { font-size: 0.82rem; color: var(--muted); }
+    .arch-step .num { color: var(--accent); font-weight: 700; font-size: 0.74rem; }
+    .arch-step h3 { font-size: 0.92rem; margin: 0.25rem 0; }
+    .arch-step p { font-size: 0.8rem; color: var(--muted); }
+
     footer {
       text-align: center;
       color: var(--muted);
-      font-size: 0.8rem;
-      padding: 1.5rem;
+      font-size: 0.78rem;
+      padding: 1.2rem;
       border-top: 1px solid var(--border);
+      margin-top: auto;
     }
-    @media (max-width: 600px) {
+
+    /* Toast & Loading */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      color: var(--text);
+      padding: 0.7rem 1rem;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.success { border-left-color: var(--success); }
+
+    .loading-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--teal-light), transparent);
+      background-size: 200% 100%;
+      animation: shimmer 1.1s linear infinite;
+      z-index: 120;
+      display: none;
+    }
+    .loading-bar.active { display: block; }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 35;
+    }
+
+    @media (max-width: 960px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .menu-btn, .close-sidebar-btn { display: inline-flex; }
       .chart-grid, .table-grid { grid-template-columns: 1fr; }
-      header, main { padding: 1rem; }
+      .content { padding: 1rem; }
+      .topbar { padding: 0.75rem 1rem; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div>
-        <h1>Retail Big Data Analytics Dashboard</h1>
-        <p>Use Case 1 · Apache Hadoop HDFS &amp; MapReduce Pipeline (200 Stores · 7 Days)</p>
+  <div id="loadingBar" class="loading-bar"></div>
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div>
+          <h2>Retail Analytics</h2>
+          <span>Hadoop · MapReduce · Live BI</span>
+        </div>
+        <button id="closeSidebarBtn" class="close-sidebar-btn" aria-label="Close sidebar">✕</button>
       </div>
-      <div class="badge-row">
-        <a class="badge" href="/download/results.txt">Download results.txt</a>
-        <a class="badge" href="/api/data" target="_blank">JSON API</a>
+
+      <!-- Navigation -->
+      <div class="sidebar-section">
+        <div class="sidebar-heading">Navigation</div>
+        <nav class="nav-list">
+          <button class="nav-btn active" data-view="overview"><span class="nav-icon">📊</span>Overview &amp; Charts</button>
+          <button class="nav-btn" data-view="upload"><span class="nav-icon">📤</span>Upload &amp; Filter</button>
+          <button class="nav-btn" data-view="explorer"><span class="nav-icon">🗂️</span>Data Explorer</button>
+          <button class="nav-btn" data-view="reports"><span class="nav-icon">🖼️</span>Static Reports</button>
+          <button class="nav-btn" data-view="architecture"><span class="nav-icon">🏗️</span>Architecture</button>
+        </nav>
       </div>
+
+      <!-- Active Dataset Status -->
+      <div class="sidebar-section">
+        <div class="sidebar-heading">
+          <span>Active Dataset</span>
+          <button id="sbResetDatasetBtn" class="mini-link" title="Switch back to retail_sales.csv">Default</button>
+        </div>
+        <div class="dataset-pill">
+          <div class="ds-name" id="sbDatasetName">retail_sales.csv</div>
+          <div class="ds-meta" id="sbDatasetRows">—</div>
+          <div class="ds-progress"><div id="sbDatasetBar" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <!-- Live Quick Filters -->
+      <div class="sidebar-section">
+        <div class="sidebar-heading">
+          <span>Quick Filters</span>
+          <span id="sbFilterCount" style="color:var(--accent)">0 active</span>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Search All Columns</div>
+          <input type="text" id="sbSearch" placeholder="e.g. Laptop, S012, TXN..." />
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Store ID(s)</div>
+          <input type="text" id="sbStoreQuery" placeholder="e.g. S001, S009" />
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">
+            <span>Categories</span>
+            <span>
+              <button class="mini-link" data-check-all="sbCategories">All</button> ·
+              <button class="mini-link" data-check-none="sbCategories">None</button>
+            </span>
+          </div>
+          <div class="check-list" id="sbCategories"></div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Date Range</div>
+          <div class="two-col">
+            <input type="date" id="sbStartDate" title="Start date" />
+            <input type="date" id="sbEndDate" title="End date" />
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Hour Range (0–23)</div>
+          <div class="two-col">
+            <input type="number" id="sbMinHour" min="0" max="23" placeholder="0" />
+            <input type="number" id="sbMaxHour" min="0" max="23" placeholder="23" />
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Quantity Range</div>
+          <div class="two-col">
+            <input type="number" id="sbMinQty" placeholder="Min" step="1" />
+            <input type="number" id="sbMaxQty" placeholder="Max" step="1" />
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Unit Price Range (₹)</div>
+          <div class="two-col">
+            <input type="number" id="sbMinPrice" placeholder="Min" step="1" />
+            <input type="number" id="sbMaxPrice" placeholder="Max" step="1" />
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">
+            <span>Top-N Chart Items</span>
+            <select id="sbTopN" style="width:auto; padding:0.2rem 0.4rem;">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="15">Top 15</option>
+              <option value="20">Top 20</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">
+            <span>Sales-Drop Alert Threshold</span>
+            <span id="sbThresholdVal" style="color:var(--accent)">10%</span>
+          </div>
+          <input type="range" id="sbThreshold" min="1" max="50" value="10" />
+        </div>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="sbApplyBtn" class="btn btn-primary">Apply Filters</button>
+        <button id="sbResetBtn" class="btn" title="Clear all filters">Reset</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="menu-btn" aria-label="Open sidebar">☰</button>
+          <div>
+            <h1 id="pageTitle">Overview &amp; Interactive Charts</h1>
+            <p id="pageSubtitle">Dynamic retail sales analytics powered by Flask &amp; Chart.js</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" data-goto="upload">📤 Upload CSV</button>
+          <button id="exportCsvBtn" class="btn btn-sm">⬇ Export Filtered CSV</button>
+          <a class="btn btn-sm" href="/download/results.txt">results.txt</a>
+          <a class="btn btn-sm" href="/api/data" target="_blank">JSON API</a>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: OVERVIEW -->
+        <section id="view-overview" class="view-panel active">
+          <div id="activeChips" class="chips-bar"></div>
+
+          <div class="kpi-grid" id="kpiGrid">
+            <div class="kpi">
+              <div class="kpi-label">Transactions</div>
+              <div class="kpi-value" id="kpiTxns">—</div>
+              <div class="kpi-sub" id="kpiTxnsSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total Revenue</div>
+              <div class="kpi-value" id="kpiRev">—</div>
+              <div class="kpi-sub" id="kpiRevSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Highest Revenue Store</div>
+              <div class="kpi-value" id="kpiHighStore">—</div>
+              <div class="kpi-sub" id="kpiHighStoreSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Lowest Revenue Store</div>
+              <div class="kpi-value" id="kpiLowStore">—</div>
+              <div class="kpi-sub" id="kpiLowStoreSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Best-Selling Product</div>
+              <div class="kpi-value" id="kpiBestProd">—</div>
+              <div class="kpi-sub" id="kpiBestProdSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Peak Sales Hour</div>
+              <div class="kpi-value" id="kpiPeakHour">—</div>
+              <div class="kpi-sub" id="kpiPeakHourSub">—</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Sales-Drop Alerts</div>
+              <div class="kpi-value" id="kpiAlerts">—</div>
+              <div class="kpi-sub" id="kpiAlertsSub">—</div>
+            </div>
+          </div>
+
+          <div class="chart-grid">
+            <div class="card">
+              <h2><span id="storeChartTitle">Top 10 Stores by Revenue</span><a href="/reports/top_stores.csv">Default CSV</a></h2>
+              <div class="chart-box"><canvas id="storeChart"></canvas></div>
+            </div>
+            <div class="card">
+              <h2><span id="productChartTitle">Top 10 Best-Selling Products (Units)</span><a href="/reports/top_products.csv">Default CSV</a></h2>
+              <div class="chart-box"><canvas id="productChart"></canvas></div>
+            </div>
+            <div class="card">
+              <h2>Category-wise Revenue <span class="sub-tag">Filtered Live</span></h2>
+              <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+            </div>
+            <div class="card">
+              <h2>Daily Sales Performance <a href="/reports/daily_sales.csv">Default CSV</a></h2>
+              <div class="chart-box"><canvas id="dailyChart"></canvas></div>
+            </div>
+            <div class="card full">
+              <h2>Revenue by Hour of Day <span class="sub-tag">Filtered Live</span></h2>
+              <div class="chart-box"><canvas id="hourlyChart"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: UPLOAD & FILTER STUDIO -->
+        <section id="view-upload" class="view-panel">
+          <div class="card" style="margin-bottom:1.1rem;">
+            <h2><span><span class="step-badge">1</span>Upload Dataset (CSV)</span><span class="sub-tag">Max 50 MB · UTF-8 / Latin-1</span></h2>
+            <div id="dropzone" class="dropzone">
+              <div class="dz-icon">📁</div>
+              <h3>Drag &amp; drop a retail CSV file here</h3>
+              <p>Upload any POS/sales CSV. Immediately select columns, map fields, and filter rows before updating the dashboard.</p>
+              <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;" />
+              <div class="dz-actions">
+                <button type="button" id="browseCsvBtn" class="btn btn-primary">Choose CSV File</button>
+                <button type="button" id="useDefaultCsvBtn" class="btn">Load Default retail_sales.csv</button>
+              </div>
+            </div>
+            <div id="uploadStatus" style="margin-top:0.75rem; font-size:0.82rem; color:var(--muted);"></div>
+          </div>
+
+          <div id="stagingArea">
+            <div class="card" style="margin-bottom:1.1rem;">
+              <h2>
+                <span><span class="step-badge">2</span>Column Mapping &amp; Selection</span>
+                <span class="sub-tag" id="stagingMetaTag">Ready</span>
+              </h2>
+              <p style="font-size:0.8rem; color:var(--muted); margin-bottom:0.75rem;">
+                Auto-detected columns are mapped below. Adjust any field if your uploaded CSV uses different column names.
+              </p>
+              <div class="mapping-grid" id="mappingGrid"></div>
+
+              <div style="margin-top:1.1rem;">
+                <div class="filter-label">
+                  <span>Select Columns to Include in Preview &amp; Export</span>
+                  <span>
+                    <button type="button" class="mini-link" id="selAllColsBtn">Select All</button> ·
+                    <button type="button" class="mini-link" id="selNoneColsBtn">Clear</button>
+                  </span>
+                </div>
+                <div id="columnChips" class="col-chips"></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:1.1rem;">
+              <h2>
+                <span><span class="step-badge">3</span>Filter Data While Uploading</span>
+                <span class="sub-tag" id="stagedMatchBadge">Calculating…</span>
+              </h2>
+              <div class="upload-filter-grid">
+                <div class="filter-group">
+                  <div class="filter-label">
+                    <span>Categories</span>
+                    <span>
+                      <button type="button" class="mini-link" data-check-all="upCategories">All</button> ·
+                      <button type="button" class="mini-link" data-check-none="upCategories">None</button>
+                    </span>
+                  </div>
+                  <div class="check-list" id="upCategories"></div>
+                </div>
+                <div class="filter-group">
+                  <div class="filter-label">
+                    <span>Products</span>
+                    <span>
+                      <button type="button" class="mini-link" data-check-all="upProducts">All</button> ·
+                      <button type="button" class="mini-link" data-check-none="upProducts">None</button>
+                    </span>
+                  </div>
+                  <div class="check-list" id="upProducts"></div>
+                </div>
+                <div class="filter-group">
+                  <div class="filter-label">Store ID Filter</div>
+                  <input type="text" id="upStoreQuery" placeholder="Comma-separated, e.g. S001, S050" />
+                  <div class="filter-label" style="margin-top:0.65rem;">Keyword Search</div>
+                  <input type="text" id="upSearch" placeholder="Search across all columns..." />
+                </div>
+                <div class="filter-group">
+                  <div class="filter-label">Date Range</div>
+                  <div class="two-col">
+                    <input type="date" id="upStartDate" />
+                    <input type="date" id="upEndDate" />
+                  </div>
+                  <div class="filter-label" style="margin-top:0.65rem;">Hour Range (0–23)</div>
+                  <div class="two-col">
+                    <input type="number" id="upMinHour" min="0" max="23" placeholder="0" />
+                    <input type="number" id="upMaxHour" min="0" max="23" placeholder="23" />
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <div class="filter-label">Quantity Range</div>
+                  <div class="two-col">
+                    <input type="number" id="upMinQty" placeholder="Min" />
+                    <input type="number" id="upMaxQty" placeholder="Max" />
+                  </div>
+                  <div class="filter-label" style="margin-top:0.65rem;">Unit Price Range (₹)</div>
+                  <div class="two-col">
+                    <input type="number" id="upMinPrice" placeholder="Min" />
+                    <input type="number" id="upMaxPrice" placeholder="Max" />
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1rem;">
+                <button type="button" id="previewStagedBtn" class="btn">🔄 Preview Filtered Rows</button>
+                <button type="button" id="applyStagedBtn" class="btn btn-success">✓ Apply to Dashboard</button>
+                <button type="button" id="resetStagedBtn" class="btn">Reset Filters</button>
+                <button type="button" id="exportStagedBtn" class="btn">⬇ Download Filtered CSV</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>
+                <span><span class="step-badge">4</span>Filtered Data Preview</span>
+                <span class="sub-tag" id="stagedPreviewMeta">Showing first 25 matching rows</span>
+              </h2>
+              <div class="table-wrap">
+                <table id="stagedPreviewTable">
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: DATA EXPLORER -->
+        <section id="view-explorer" class="view-panel">
+          <div class="table-grid" style="margin-bottom:1.1rem;">
+            <div class="card">
+              <h2>Top Stores by Revenue <a href="/reports/top_stores.csv">Default CSV</a></h2>
+              <div class="table-wrap">
+                <table id="tblTopStores">
+                  <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Bottom Stores by Revenue <a href="/reports/bottom_stores.csv">Default CSV</a></h2>
+              <div class="table-wrap">
+                <table id="tblBottomStores">
+                  <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Top Best-Selling Products <a href="/reports/top_products.csv">Default CSV</a></h2>
+              <div class="table-wrap">
+                <table id="tblTopProducts">
+                  <thead><tr><th>#</th><th>Product</th><th class="num">Units Sold</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Daily Sales &amp; Alerts <a href="/reports/daily_sales.csv">Default CSV</a></h2>
+              <div class="table-wrap">
+                <table id="tblDaily">
+                  <thead><tr><th>Date</th><th class="num">Revenue (INR)</th><th class="num">Day-over-Day</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>Filtered Dataset Records</span>
+              <span style="display:flex; align-items:center; gap:0.5rem;">
+                <select id="pageSizeSelect" style="width:auto;">
+                  <option value="15">15 / page</option>
+                  <option value="25" selected>25 / page</option>
+                  <option value="50">50 / page</option>
+                  <option value="100">100 / page</option>
+                </select>
+                <button class="btn btn-sm" id="expCsvBtn2">⬇ CSV</button>
+              </span>
+            </h2>
+            <div class="table-wrap">
+              <table id="tblRaw">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span id="pageInfo">—</span>
+              <div style="display:flex; gap:0.4rem;">
+                <button class="btn btn-sm" id="prevPageBtn">← Previous</button>
+                <button class="btn btn-sm" id="nextPageBtn">Next →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: STATIC REPORTS -->
+        <section id="view-reports" class="view-panel">
+          <div class="chart-grid">
+            <div class="card">
+              <h2>Top 10 Stores by Revenue <a href="/reports/store_revenue.png" target="_blank">Open PNG</a></h2>
+              <img class="report-img" src="/reports/store_revenue.png" alt="Store Revenue" />
+            </div>
+            <div class="card">
+              <h2>Top 10 Best-Selling Products <a href="/reports/top_products.png" target="_blank">Open PNG</a></h2>
+              <img class="report-img" src="/reports/top_products.png" alt="Top Products" />
+            </div>
+            <div class="card">
+              <h2>Category-wise Revenue <a href="/reports/category_revenue.png" target="_blank">Open PNG</a></h2>
+              <img class="report-img" src="/reports/category_revenue.png" alt="Category Revenue" />
+            </div>
+            <div class="card">
+              <h2>Revenue by Hour of Day <a href="/reports/hourly_sales.png" target="_blank">Open PNG</a></h2>
+              <img class="report-img" src="/reports/hourly_sales.png" alt="Hourly Sales" />
+            </div>
+            <div class="card full">
+              <h2>Daily Sales Performance <a href="/reports/daily_sales.png" target="_blank">Open PNG</a></h2>
+              <img class="report-img" src="/reports/daily_sales.png" alt="Daily Sales" />
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: ARCHITECTURE -->
+        <section id="view-architecture" class="view-panel">
+          <div class="card" style="margin-bottom:1.1rem;">
+            <h2>System Architecture</h2>
+            <div class="arch-steps">
+              <div class="arch-step"><div class="num">STAGE 1</div><h3>Dataset</h3><p>Generate 100,000 7-day POS transactions via <code>generate_dataset.py</code> or upload any CSV live.</p></div>
+              <div class="arch-step"><div class="num">STAGE 2</div><h3>Ingestion</h3><p>Upload CSV into HDFS (<code>hdfs dfs -put</code>) or directly into the web Upload &amp; Filter Studio.</p></div>
+              <div class="arch-step"><div class="num">STAGE 3</div><h3>Storage</h3><p>NameNode manages metadata; DataNode stores blocks (1 MiB block-split demo).</p></div>
+              <div class="arch-step"><div class="num">STAGE 4</div><h3>MapReduce</h3><p><code>mapper.py</code> emits 7 metric keys; shuffle/sort groups; <code>reducer.py</code> sums.</p></div>
+              <div class="arch-step"><div class="num">STAGE 5</div><h3>Output</h3><p>Aggregated output written to HDFS and retrieved as <code>results.txt</code>.</p></div>
+              <div class="arch-step"><div class="num">STAGE 6</div><h3>Dynamic BI</h3><p>Flask API + pandas engine supports live column selection, filtration, and Chart.js updates.</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Management Decisions Based on Active Filtered Results</h2>
+            <div class="table-wrap">
+              <table id="tblDecisions">
+                <thead><tr><th>Analytical Result</th><th>Finding</th><th>Suggested Management Decision</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        Retail Big Data Analytics Lab (Use Case 1) · Dynamic Upload, Selection &amp; Filtration · Flask &amp; Gunicorn
+      </footer>
     </div>
-  </header>
+  </div>
 
-  <main>
-    <section class="kpi-grid">
-      <div class="kpi">
-        <div class="kpi-label">Total Transactions</div>
-        <div class="kpi-value">{{ "{:,}".format(data.kpis.transactions) }}</div>
-        <div class="kpi-sub">7-day synthetic POS batch</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Total Revenue</div>
-        <div class="kpi-value">₹{{ "{:,}".format(data.kpis.total_revenue) }}</div>
-        <div class="kpi-sub">Across 200 stores &amp; 5 categories</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Highest Revenue Store</div>
-        <div class="kpi-value">{{ data.kpis.highest_store.name }}</div>
-        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.highest_store.value) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Lowest Revenue Store</div>
-        <div class="kpi-value">{{ data.kpis.lowest_store.name }}</div>
-        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.lowest_store.value) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Best-Selling Product</div>
-        <div class="kpi-value">{{ data.kpis.best_product.name }}</div>
-        <div class="kpi-sub">{{ "{:,}".format(data.kpis.best_product.value) }} units sold</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Peak Sales Hour</div>
-        <div class="kpi-value">{{ data.kpis.peak_hour.name }}:00–{{ data.kpis.peak_hour.name }}:59</div>
-        <div class="kpi-sub">₹{{ "{:,}".format(data.kpis.peak_hour.value) }}</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Sales-Drop Alerts (≥10%)</div>
-        <div class="kpi-value">{{ data.kpis.alert_count }}</div>
-        <div class="kpi-sub {{ 'alert' if data.kpis.alert_count > 0 else 'ok' }}">
-          {{ "Action required" if data.kpis.alert_count > 0 else "No critical drops detected" }}
-        </div>
-      </div>
-    </section>
-
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="charts">Interactive Charts</button>
-      <button class="tab-btn" data-tab="matplotlib">Matplotlib Reports (PNG)</button>
-      <button class="tab-btn" data-tab="tables">Data Tables &amp; CSV</button>
-      <button class="tab-btn" data-tab="architecture">Architecture &amp; Decisions</button>
-    </div>
-
-    <section id="tab-charts" class="tab-panel active">
-      <div class="chart-grid">
-        <div class="card">
-          <h2>Top 10 Stores by Revenue <a href="/reports/top_stores.csv">CSV</a></h2>
-          <div class="chart-box"><canvas id="storeChart"></canvas></div>
-        </div>
-        <div class="card">
-          <h2>Top 10 Best-Selling Products (Units) <a href="/reports/top_products.csv">CSV</a></h2>
-          <div class="chart-box"><canvas id="productChart"></canvas></div>
-        </div>
-        <div class="card">
-          <h2>Category-wise Revenue</h2>
-          <div class="chart-box"><canvas id="categoryChart"></canvas></div>
-        </div>
-        <div class="card">
-          <h2>Daily Sales Performance <a href="/reports/daily_sales.csv">CSV</a></h2>
-          <div class="chart-box"><canvas id="dailyChart"></canvas></div>
-        </div>
-        <div class="card full">
-          <h2>Revenue by Hour of Day (All 7 Days)</h2>
-          <div class="chart-box"><canvas id="hourlyChart"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-matplotlib" class="tab-panel">
-      <div class="chart-grid">
-        <div class="card">
-          <h2>Top 10 Stores by Revenue <a href="/reports/store_revenue.png" target="_blank">Open PNG</a></h2>
-          <img class="report-img" src="/reports/store_revenue.png" alt="Store Revenue" />
-        </div>
-        <div class="card">
-          <h2>Top 10 Best-Selling Products <a href="/reports/top_products.png" target="_blank">Open PNG</a></h2>
-          <img class="report-img" src="/reports/top_products.png" alt="Top Products" />
-        </div>
-        <div class="card">
-          <h2>Category-wise Revenue <a href="/reports/category_revenue.png" target="_blank">Open PNG</a></h2>
-          <img class="report-img" src="/reports/category_revenue.png" alt="Category Revenue" />
-        </div>
-        <div class="card">
-          <h2>Revenue by Hour of Day <a href="/reports/hourly_sales.png" target="_blank">Open PNG</a></h2>
-          <img class="report-img" src="/reports/hourly_sales.png" alt="Hourly Sales" />
-        </div>
-        <div class="card full">
-          <h2>Daily Sales Performance <a href="/reports/daily_sales.png" target="_blank">Open PNG</a></h2>
-          <img class="report-img" src="/reports/daily_sales.png" alt="Daily Sales" />
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-tables" class="tab-panel">
-      <div class="table-grid">
-        <div class="card">
-          <h2>Top 10 Stores <a href="/reports/top_stores.csv">Download CSV</a></h2>
-          <table>
-            <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
-            <tbody>
-              {% for row in data.top_stores %}
-              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">₹{{ "{:,}".format(row.value) }}</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h2>Bottom 10 Stores <a href="/reports/bottom_stores.csv">Download CSV</a></h2>
-          <table>
-            <thead><tr><th>#</th><th>Store ID</th><th class="num">Revenue (INR)</th></tr></thead>
-            <tbody>
-              {% for row in data.bottom_stores %}
-              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">₹{{ "{:,}".format(row.value) }}</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h2>Top 10 Best-Selling Products <a href="/reports/top_products.csv">Download CSV</a></h2>
-          <table>
-            <thead><tr><th>#</th><th>Product</th><th class="num">Units Sold</th></tr></thead>
-            <tbody>
-              {% for row in data.top_products %}
-              <tr><td>{{ loop.index }}</td><td>{{ row.name }}</td><td class="num">{{ "{:,}".format(row.value) }}</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h2>Daily Sales &amp; Alerts <a href="/reports/daily_sales.csv">Download CSV</a></h2>
-          <table>
-            <thead><tr><th>Date</th><th class="num">Revenue (INR)</th><th class="num">Day-over-Day</th></tr></thead>
-            <tbody>
-              {% for row in data.daily %}
-              <tr>
-                <td>{{ row.name }}</td>
-                <td class="num">₹{{ "{:,}".format(row.value) }}</td>
-                <td class="num">
-                  {% if row.change_percent is none %}—
-                  {% else %}{{ "%+.2f"|format(row.change_percent) }}%
-                  {% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-architecture" class="tab-panel">
-      <div class="card" style="margin-bottom: 1.25rem;">
-        <h2>System Architecture</h2>
-        <div class="arch-steps">
-          <div class="arch-step"><div class="num">STAGE 1</div><h3>Dataset</h3><p>Generate 100,000 7-day POS transactions via <code>generate_dataset.py</code> (seed=42).</p></div>
-          <div class="arch-step"><div class="num">STAGE 2</div><h3>Ingestion</h3><p>Upload CSV into HDFS using <code>hdfs dfs -put</code> (<code>/retail/input/</code>).</p></div>
-          <div class="arch-step"><div class="num">STAGE 3</div><h3>Storage</h3><p>NameNode manages metadata; DataNode stores blocks (1 MiB block-split demo).</p></div>
-          <div class="arch-step"><div class="num">STAGE 4</div><h3>MapReduce</h3><p><code>mapper.py</code> emits 7 metric keys; shuffle/sort groups; <code>reducer.py</code> sums.</p></div>
-          <div class="arch-step"><div class="num">STAGE 5</div><h3>Output</h3><p>Aggregated output written to HDFS and retrieved as <code>results.txt</code>.</p></div>
-          <div class="arch-step"><div class="num">STAGE 6</div><h3>Analytics</h3><p><code>dashboard.py</code> exports 5 PNG charts &amp; 5 CSV reports; Flask serves this UI.</p></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Management Decisions Based on Results</h2>
-        <table>
-          <thead><tr><th>Analytical Result</th><th>Finding</th><th>Suggested Management Decision</th></tr></thead>
-          <tbody>
-            <tr><td>High revenue stores</td><td>{{ data.kpis.highest_store.name }} (₹{{ "{:,}".format(data.kpis.highest_store.value) }})</td><td>Study successful strategies for replication across other stores.</td></tr>
-            <tr><td>Low revenue stores</td><td>{{ data.kpis.lowest_store.name }} (₹{{ "{:,}".format(data.kpis.lowest_store.value) }})</td><td>Investigate local demand, pricing, and store operations.</td></tr>
-            <tr><td>High-demand products</td><td>{{ data.kpis.best_product.name }} ({{ "{:,}".format(data.kpis.best_product.value) }} units)</td><td>Review inventory allocation after verifying live stock levels.</td></tr>
-            <tr><td>High-revenue categories</td><td>{{ data.categories[0].name }} (₹{{ "{:,}".format(data.categories[0].value) }})</td><td>Prioritize marketing campaigns and stock allocation.</td></tr>
-            <tr><td>Peak sales hour</td><td>{{ data.kpis.peak_hour.name }}:00–{{ data.kpis.peak_hour.name }}:59</td><td>Align staffing schedules to peak demand windows in real store data.</td></tr>
-            <tr><td>Daily sales decline</td><td>{{ data.kpis.alert_count }} alert(s) at 10% threshold</td><td>Investigate any material day-over-day drop before corrective action.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    Retail Big Data Analytics Lab (Use Case 1) · Apache Hadoop &amp; MapReduce · Deployed via Flask &amp; Gunicorn on Render
-  </footer>
+  <div id="toast" class="toast"></div>
 
   <script>
-    const analytics = {{ data | tojson }};
-    const commonColor = "#22a6b3";
-    const gridColor = "rgba(148,163,184,0.14)";
-    const textColor = "#cbd5e1";
+    const INITIAL_DATA = {{ data | tojson }};
+    const INITIAL_SCHEMA = {{ schema | tojson }};
 
-    Chart.defaults.color = textColor;
-    Chart.defaults.borderColor = gridColor;
+    const MAPPING_FIELDS = [
+      { key: "store_id", label: "Store ID" },
+      { key: "product_name", label: "Product Name" },
+      { key: "category", label: "Category" },
+      { key: "quantity", label: "Quantity" },
+      { key: "unit_price", label: "Unit Price" },
+      { key: "revenue", label: "Revenue (Optional)" },
+      { key: "timestamp", label: "Timestamp / Date" },
+    ];
+
+    const VIEW_TITLES = {
+      overview: ["Overview & Interactive Charts", "Real-time KPIs and visual analytics from your active filtered dataset"],
+      upload: ["Upload, Column Selection & Filter Studio", "Upload a CSV, map columns, filter rows, and preview before updating charts"],
+      explorer: ["Data Explorer & Summary Tables", "Browse aggregated rankings and paginated filtered records"],
+      reports: ["Static Matplotlib Reports (PNG)", "Pre-generated Hadoop MapReduce report images from /reports/"],
+      architecture: ["Architecture & Decisions", "Hadoop HDFS + MapReduce pipeline and insights from current data"],
+    };
+
+    const state = {
+      datasetId: INITIAL_SCHEMA ? INITIAL_SCHEMA.dataset_id : INITIAL_DATA.dataset.id,
+      schema: INITIAL_SCHEMA,
+      data: INITIAL_DATA,
+      mapping: INITIAL_SCHEMA ? { ...INITIAL_SCHEMA.mapping } : {},
+      selectedColumns: INITIAL_SCHEMA ? [...INITIAL_SCHEMA.columns] : [],
+      page: 1,
+      pageSize: 25,
+    };
+
+    // Charts
+    Chart.defaults.color = "#cbd5e1";
+    Chart.defaults.borderColor = "rgba(148,163,184,0.14)";
+    const charts = {};
 
     function fmtINR(v) {
-      if (v >= 1e7) return "₹" + (v / 1e7).toFixed(2) + " Cr";
-      if (v >= 1e5) return "₹" + (v / 1e5).toFixed(1) + " L";
-      return "₹" + v.toLocaleString("en-IN");
+      const n = Number(v) || 0;
+      if (Math.abs(n) >= 1e7) return "₹" + (n / 1e7).toFixed(2) + " Cr";
+      if (Math.abs(n) >= 1e5) return "₹" + (n / 1e5).toFixed(1) + " L";
+      return "₹" + n.toLocaleString("en-IN");
     }
 
-    new Chart(document.getElementById("storeChart"), {
-      type: "bar",
-      data: {
-        labels: analytics.top_stores.map(d => d.name),
-        datasets: [{ label: "Revenue (INR)", data: analytics.top_stores.map(d => d.value), backgroundColor: commonColor, borderRadius: 5 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
-    });
+    function fmtFullINR(v) {
+      return "₹" + (Number(v) || 0).toLocaleString("en-IN");
+    }
 
-    new Chart(document.getElementById("productChart"), {
-      type: "bar",
-      data: {
-        labels: analytics.top_products.map(d => d.name),
-        datasets: [{ label: "Units Sold", data: analytics.top_products.map(d => d.value), backgroundColor: "#38bdf8", borderRadius: 5 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-    });
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
-    new Chart(document.getElementById("categoryChart"), {
-      type: "doughnut",
-      data: {
-        labels: analytics.categories.map(d => d.name),
-        datasets: [{
-          data: analytics.categories.map(d => d.value),
-          backgroundColor: ["#176b87", "#22a6b3", "#38bdf8", "#0ea5e9", "#64748b"],
-          borderColor: "#1e293b",
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmtINR(ctx.raw)}` } } }
+    let toastTimer = null;
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show " + type;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function setLoading(on) {
+      document.getElementById("loadingBar").classList.toggle("active", on);
+    }
+
+    // Navigation & Mobile Sidebar
+    function switchView(view) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+      document.querySelectorAll(".view-panel").forEach(p => p.classList.toggle("active", p.id === "view-" + view));
+      const [title, sub] = VIEW_TITLES[view] || VIEW_TITLES.overview;
+      document.getElementById("pageTitle").textContent = title;
+      document.getElementById("pageSubtitle").textContent = sub;
+      closeSidebar();
+    }
+    function openSidebar() {
+      document.getElementById("sidebar").classList.add("open");
+      document.getElementById("sidebarBackdrop").classList.add("open");
+    }
+    function closeSidebar() {
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("sidebarBackdrop").classList.remove("open");
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+    document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.goto)));
+    document.getElementById("openSidebarBtn").addEventListener("click", openSidebar);
+    document.getElementById("closeSidebarBtn").addEventListener("click", closeSidebar);
+    document.getElementById("sidebarBackdrop").addEventListener("click", closeSidebar);
+
+    // Build Checklists
+    function renderChecklist(containerId, items, prechecked = null) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!items || !items.length) {
+        el.innerHTML = `<div style="color:var(--muted); font-size:0.75rem; padding:0.2rem;">No values detected</div>`;
+        return;
       }
-    });
+      el.innerHTML = items.map(v => {
+        const checked = prechecked === null ? false : prechecked.includes(v);
+        return `<label class="check-item"><input type="checkbox" value="${esc(v)}" ${checked ? "checked" : ""}><span>${esc(v)}</span></label>`;
+      }).join("");
+    }
 
-    new Chart(document.getElementById("dailyChart"), {
-      type: "line",
-      data: {
-        labels: analytics.daily.map(d => d.name),
-        datasets: [{ label: "Daily Revenue", data: analytics.daily.map(d => d.value), borderColor: "#22a6b3", backgroundColor: "rgba(34,166,179,0.2)", fill: true, tension: 0.25, pointRadius: 4 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
-    });
+    function getCheckedValues(containerId) {
+      const boxes = document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`);
+      return Array.from(boxes).map(b => b.value);
+    }
 
-    new Chart(document.getElementById("hourlyChart"), {
-      type: "line",
-      data: {
-        labels: analytics.hourly.map(d => d.name + ":00"),
-        datasets: [{ label: "Hourly Revenue", data: analytics.hourly.map(d => d.value), borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.16)", fill: true, tension: 0.3, pointRadius: 3 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } }
-    });
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
+    document.querySelectorAll("[data-check-all]").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        document.querySelectorAll(`#${btn.dataset.checkAll} input[type="checkbox"]`).forEach(cb => cb.checked = true);
+        if (btn.dataset.checkAll === "sbCategories") syncCheckboxes("sbCategories", "upCategories");
+        if (btn.dataset.checkAll === "upCategories") syncCheckboxes("upCategories", "sbCategories");
       });
     });
+    document.querySelectorAll("[data-check-none]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(`#${btn.dataset.checkNone} input[type="checkbox"]`).forEach(cb => cb.checked = false);
+        if (btn.dataset.checkNone === "sbCategories") syncCheckboxes("sbCategories", "upCategories");
+        if (btn.dataset.checkNone === "upCategories") syncCheckboxes("upCategories", "sbCategories");
+      });
+    });
+
+    function syncCheckboxes(srcId, dstId) {
+      const selected = new Set(getCheckedValues(srcId));
+      document.querySelectorAll(`#${dstId} input[type="checkbox"]`).forEach(cb => {
+        cb.checked = selected.has(cb.value);
+      });
+    }
+
+    // Two-way sync between Sidebar and Upload Studio filter inputs
+    const SYNC_PAIRS = [
+      ["sbSearch", "upSearch"],
+      ["sbStoreQuery", "upStoreQuery"],
+      ["sbStartDate", "upStartDate"],
+      ["sbEndDate", "upEndDate"],
+      ["sbMinHour", "upMinHour"],
+      ["sbMaxHour", "upMaxHour"],
+      ["sbMinQty", "upMinQty"],
+      ["sbMaxQty", "upMaxQty"],
+      ["sbMinPrice", "upMinPrice"],
+      ["sbMaxPrice", "upMaxPrice"],
+    ];
+    SYNC_PAIRS.forEach(([a, b]) => {
+      const elA = document.getElementById(a);
+      const elB = document.getElementById(b);
+      elA.addEventListener("input", () => { elB.value = elA.value; });
+      elB.addEventListener("input", () => { elA.value = elB.value; });
+    });
+
+    document.getElementById("sbCategories").addEventListener("change", () => syncCheckboxes("sbCategories", "upCategories"));
+    document.getElementById("upCategories").addEventListener("change", () => syncCheckboxes("upCategories", "sbCategories"));
+    document.getElementById("sbThreshold").addEventListener("input", e => {
+      document.getElementById("sbThresholdVal").textContent = e.target.value + "%";
+    });
+
+    function buildMappingUI(schema) {
+      const grid = document.getElementById("mappingGrid");
+      const opts = `<option value="">— None —</option>` +
+        schema.columns.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      grid.innerHTML = MAPPING_FIELDS.map(f => {
+        const current = state.mapping[f.key] || "";
+        return `
+          <div>
+            <div class="filter-label">${f.label}</div>
+            <select data-map-key="${f.key}">${opts}</select>
+          </div>`;
+      }).join("");
+      grid.querySelectorAll("select").forEach(sel => {
+        sel.value = state.mapping[sel.dataset.mapKey] || "";
+        sel.addEventListener("change", () => {
+          state.mapping[sel.dataset.mapKey] = sel.value;
+        });
+      });
+    }
+
+    function buildColumnChips(schema) {
+      const wrap = document.getElementById("columnChips");
+      wrap.innerHTML = schema.columns.map(c => {
+        const active = state.selectedColumns.includes(c);
+        return `<label class="col-chip ${active ? "selected" : ""}">
+          <input type="checkbox" value="${esc(c)}" ${active ? "checked" : ""}>
+          <span>${esc(c)}</span>
+        </label>`;
+      }).join("");
+      wrap.querySelectorAll("input").forEach(cb => {
+        cb.addEventListener("change", () => {
+          cb.parentElement.classList.toggle("selected", cb.checked);
+          state.selectedColumns = Array.from(wrap.querySelectorAll("input:checked")).map(x => x.value);
+        });
+      });
+    }
+
+    document.getElementById("selAllColsBtn").addEventListener("click", () => {
+      if (!state.schema) return;
+      state.selectedColumns = [...state.schema.columns];
+      buildColumnChips(state.schema);
+    });
+    document.getElementById("selNoneColsBtn").addEventListener("click", () => {
+      state.selectedColumns = [];
+      if (state.schema) buildColumnChips(state.schema);
+    });
+
+    function loadSchemaIntoUI(schema) {
+      state.datasetId = schema.dataset_id;
+      state.schema = schema;
+      state.mapping = { ...schema.mapping };
+      state.selectedColumns = [...schema.columns];
+      state.page = 1;
+
+      document.getElementById("stagingMetaTag").textContent =
+        `${schema.name} · ${schema.total_rows.toLocaleString("en-IN")} rows · ${schema.columns.length} columns`;
+
+      buildMappingUI(schema);
+      buildColumnChips(schema);
+
+      const fo = schema.filter_options || {};
+      renderChecklist("sbCategories", fo.categories || []);
+      renderChecklist("upCategories", fo.categories || []);
+      renderChecklist("upProducts", fo.products || []);
+
+      // Reset filter inputs and set helpful date/range placeholders
+      clearFilterInputs();
+      if (fo.date_min) {
+        document.getElementById("sbStartDate").min = fo.date_min;
+        document.getElementById("sbEndDate").min = fo.date_min;
+        document.getElementById("upStartDate").min = fo.date_min;
+        document.getElementById("upEndDate").min = fo.date_min;
+      }
+      if (fo.date_max) {
+        document.getElementById("sbStartDate").max = fo.date_max;
+        document.getElementById("sbEndDate").max = fo.date_max;
+        document.getElementById("upStartDate").max = fo.date_max;
+        document.getElementById("upEndDate").max = fo.date_max;
+      }
+      document.getElementById("sbMinQty").placeholder = fo.qty_min != null ? `Min (${fo.qty_min})` : "Min";
+      document.getElementById("sbMaxQty").placeholder = fo.qty_max != null ? `Max (${fo.qty_max})` : "Max";
+      document.getElementById("upMinQty").placeholder = fo.qty_min != null ? `Min (${fo.qty_min})` : "Min";
+      document.getElementById("upMaxQty").placeholder = fo.qty_max != null ? `Max (${fo.qty_max})` : "Max";
+      document.getElementById("sbMinPrice").placeholder = fo.price_min != null ? `Min (${fo.price_min})` : "Min";
+      document.getElementById("sbMaxPrice").placeholder = fo.price_max != null ? `Max (${fo.price_max})` : "Max";
+      document.getElementById("upMinPrice").placeholder = fo.price_min != null ? `Min (${fo.price_min})` : "Min";
+      document.getElementById("upMaxPrice").placeholder = fo.price_max != null ? `Max (${fo.price_max})` : "Max";
+
+      renderGenericTable("stagedPreviewTable", schema.columns, schema.preview_rows);
+      document.getElementById("stagedMatchBadge").textContent =
+        `${schema.total_rows.toLocaleString("en-IN")} / ${schema.total_rows.toLocaleString("en-IN")} rows`;
+    }
+
+    function clearFilterInputs() {
+      SYNC_PAIRS.forEach(([a, b]) => {
+        document.getElementById(a).value = "";
+        document.getElementById(b).value = "";
+      });
+      ["sbCategories", "upCategories", "upProducts"].forEach(id => {
+        document.querySelectorAll(`#${id} input[type="checkbox"]`).forEach(cb => cb.checked = false);
+      });
+      document.getElementById("sbTopN").value = "10";
+      document.getElementById("sbThreshold").value = "10";
+      document.getElementById("sbThresholdVal").textContent = "10%";
+    }
+
+    function collectRequestPayload(pageOverride = null) {
+      return {
+        dataset_id: state.datasetId,
+        mapping: state.mapping,
+        selected_columns: state.selectedColumns,
+        alert_threshold: Number(document.getElementById("sbThreshold").value || 10),
+        top_n: Number(document.getElementById("sbTopN").value || 10),
+        page: pageOverride ?? state.page,
+        page_size: state.pageSize,
+        filters: {
+          categories: getCheckedValues("sbCategories"),
+          products: getCheckedValues("upProducts"),
+          store_query: document.getElementById("sbStoreQuery").value.trim(),
+          search: document.getElementById("sbSearch").value.trim(),
+          start_date: document.getElementById("sbStartDate").value,
+          end_date: document.getElementById("sbEndDate").value,
+          min_hour: document.getElementById("sbMinHour").value,
+          max_hour: document.getElementById("sbMaxHour").value,
+          min_qty: document.getElementById("sbMinQty").value,
+          max_qty: document.getElementById("sbMaxQty").value,
+          min_price: document.getElementById("sbMinPrice").value,
+          max_price: document.getElementById("sbMaxPrice").value,
+        },
+      };
+    }
+
+    async function runAnalyze({ gotoOverview = false, toastMsg = null, pageOverride = null } = {}) {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(collectRequestPayload(pageOverride)),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Analysis failed");
+        state.data = json;
+        state.page = json.table.page;
+        renderDashboard(json);
+        if (toastMsg) showToast(toastMsg, "success");
+        if (gotoOverview) switchView("overview");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function handleFileUpload(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        showToast("Please upload a .csv file.", "error");
+        return;
+      }
+      const statusEl = document.getElementById("uploadStatus");
+      statusEl.textContent = `Uploading and inspecting "${file.name}"…`;
+      setLoading(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const schema = await res.json();
+        if (!res.ok) throw new Error(schema.error || "Upload failed");
+        loadSchemaIntoUI(schema);
+        statusEl.innerHTML = `<span style="color:var(--success)">✓ Loaded <strong>${esc(schema.name)}</strong> (${schema.total_rows.toLocaleString("en-IN")} rows, ${schema.columns.length} columns). Select columns &amp; filters below, then click <strong>Apply to Dashboard</strong>.</span>`;
+        showToast(`Uploaded ${schema.name} (${schema.total_rows.toLocaleString("en-IN")} rows)`, "success");
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:var(--danger)">✕ ${esc(err.message)}</span>`;
+        showToast(err.message, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function resetToDefaultDataset(gotoOverview = false) {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/schema?dataset_id=default");
+        const schema = await res.json();
+        if (!res.ok) throw new Error(schema.error || "Default dataset unavailable");
+        loadSchemaIntoUI(schema);
+        document.getElementById("uploadStatus").textContent = "Loaded default retail_sales.csv dataset.";
+        await runAnalyze({ gotoOverview, toastMsg: "Switched to default retail_sales.csv" });
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function exportFilteredCsv() {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/export-csv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(collectRequestPayload()),
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.error || "Export failed");
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const disp = res.headers.get("Content-Disposition") || "";
+        const m = disp.match(/filename="([^"]+)"/);
+        a.href = url;
+        a.download = m ? m[1] : "filtered_retail_sales.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Filtered CSV downloaded", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // Dropzone Events
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("csvFileInput");
+    document.getElementById("browseCsvBtn").addEventListener("click", e => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+    document.getElementById("useDefaultCsvBtn").addEventListener("click", e => {
+      e.stopPropagation();
+      resetToDefaultDataset(false);
+    });
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFileUpload(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleFileUpload(fileInput.files[0]);
+      fileInput.value = "";
+    });
+
+    // Action Buttons
+    document.getElementById("sbApplyBtn").addEventListener("click", () => runAnalyze({ pageOverride: 1, toastMsg: "Filters applied" }));
+    document.getElementById("sbResetBtn").addEventListener("click", () => {
+      clearFilterInputs();
+      runAnalyze({ pageOverride: 1, toastMsg: "Filters cleared" });
+    });
+    document.getElementById("sbResetDatasetBtn").addEventListener("click", () => resetToDefaultDataset(true));
+    document.getElementById("previewStagedBtn").addEventListener("click", () => runAnalyze({ pageOverride: 1, toastMsg: "Preview updated" }));
+    document.getElementById("applyStagedBtn").addEventListener("click", () => runAnalyze({ pageOverride: 1, gotoOverview: true, toastMsg: "Dashboard updated with filtered dataset" }));
+    document.getElementById("resetStagedBtn").addEventListener("click", () => {
+      clearFilterInputs();
+      runAnalyze({ pageOverride: 1, toastMsg: "Filters cleared" });
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", exportFilteredCsv);
+    document.getElementById("expCsvBtn2").addEventListener("click", exportFilteredCsv);
+    document.getElementById("exportStagedBtn").addEventListener("click", exportFilteredCsv);
+
+    // Pagination
+    document.getElementById("pageSizeSelect").addEventListener("change", e => {
+      state.pageSize = Number(e.target.value);
+      runAnalyze({ pageOverride: 1 });
+    });
+    document.getElementById("prevPageBtn").addEventListener("click", () => {
+      if (state.page > 1) runAnalyze({ pageOverride: state.page - 1 });
+    });
+    document.getElementById("nextPageBtn").addEventListener("click", () => {
+      if (state.data && state.page < state.data.table.total_pages) runAnalyze({ pageOverride: state.page + 1 });
+    });
+
+    // Rendering helpers
+    function renderGenericTable(tableId, columns, rows) {
+      const tbl = document.getElementById(tableId);
+      if (!columns || !columns.length) {
+        tbl.querySelector("thead").innerHTML = "";
+        tbl.querySelector("tbody").innerHTML = `<tr><td style="color:var(--muted); padding:1rem;">No columns selected.</td></tr>`;
+        return;
+      }
+      tbl.querySelector("thead").innerHTML = `<tr>${columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
+      if (!rows || !rows.length) {
+        tbl.querySelector("tbody").innerHTML = `<tr><td colspan="${columns.length}" style="color:var(--muted); padding:1rem;">No matching rows found for the active filters.</td></tr>`;
+        return;
+      }
+      tbl.querySelector("tbody").innerHTML = rows
+        .map(r => `<tr>${columns.map(c => `<td>${esc(r[c])}</td>`).join("")}</tr>`)
+        .join("");
+    }
+
+    function initCharts() {
+      charts.store = new Chart(document.getElementById("storeChart"), {
+        type: "bar",
+        data: { labels: [], datasets: [{ label: "Revenue (INR)", data: [], backgroundColor: "#22a6b3", borderRadius: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } },
+      });
+      charts.product = new Chart(document.getElementById("productChart"), {
+        type: "bar",
+        data: { labels: [], datasets: [{ label: "Units Sold", data: [], backgroundColor: "#38bdf8", borderRadius: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+      });
+      charts.category = new Chart(document.getElementById("categoryChart"), {
+        type: "doughnut",
+        data: {
+          labels: [],
+          datasets: [{
+            data: [],
+            backgroundColor: ["#176b87", "#22a6b3", "#38bdf8", "#0ea5e9", "#6366f1", "#14b8a6", "#f59e0b", "#64748b"],
+            borderColor: "#162033",
+            borderWidth: 2,
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmtINR(ctx.raw)}` } } } },
+      });
+      charts.daily = new Chart(document.getElementById("dailyChart"), {
+        type: "line",
+        data: { labels: [], datasets: [{ label: "Daily Revenue", data: [], borderColor: "#22a6b3", backgroundColor: "rgba(34,166,179,0.2)", fill: true, tension: 0.25, pointRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } },
+      });
+      charts.hourly = new Chart(document.getElementById("hourlyChart"), {
+        type: "line",
+        data: { labels: [], datasets: [{ label: "Hourly Revenue", data: [], borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.16)", fill: true, tension: 0.3, pointRadius: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: fmtINR } } } },
+      });
+    }
+
+    function renderDashboard(data) {
+      const ds = data.dataset || {};
+      const k = data.kpis;
+      const pct = ds.total_rows ? Math.round((ds.filtered_rows / ds.total_rows) * 100) : 0;
+
+      // Sidebar dataset pill
+      document.getElementById("sbDatasetName").textContent = ds.name || "retail_sales.csv";
+      document.getElementById("sbDatasetRows").textContent =
+        `${(ds.filtered_rows ?? k.transactions).toLocaleString("en-IN")} / ${(ds.total_rows ?? k.transactions).toLocaleString("en-IN")} rows (${pct}%)`;
+      document.getElementById("sbDatasetBar").style.width = pct + "%";
+
+      // Staged match badge
+      document.getElementById("stagedMatchBadge").textContent =
+        `${(ds.filtered_rows ?? 0).toLocaleString("en-IN")} / ${(ds.total_rows ?? 0).toLocaleString("en-IN")} rows match`;
+      document.getElementById("stagedPreviewMeta").textContent =
+        `Showing ${data.table.rows.length} of ${data.table.total_rows.toLocaleString("en-IN")} matching rows`;
+
+      // Active filter chips
+      const fs = data.filter_summary || { applied: [], count: 0 };
+      document.getElementById("sbFilterCount").textContent = `${fs.count} active`;
+      const chipsEl = document.getElementById("activeChips");
+      if (fs.applied && fs.applied.length) {
+        chipsEl.innerHTML = `<span class="chip muted">Active Filters:</span>` +
+          fs.applied.map(f => `<span class="chip">${esc(f)}</span>`).join("") +
+          `<button class="mini-link" onclick="clearFilterInputs(); runAnalyze({pageOverride:1, toastMsg:'Filters cleared'});">Clear all</button>`;
+      } else {
+        chipsEl.innerHTML = `<span class="chip muted">Showing full dataset (${(ds.name || "retail_sales.csv")})</span>`;
+      }
+
+      // KPIs
+      document.getElementById("kpiTxns").textContent = k.transactions.toLocaleString("en-IN");
+      document.getElementById("kpiTxnsSub").textContent = `${ds.distinct_days || 0} day(s) in current view`;
+      document.getElementById("kpiRev").textContent = fmtFullINR(k.total_revenue);
+      document.getElementById("kpiRevSub").textContent = `Across ${ds.distinct_stores || 0} stores & ${ds.distinct_categories || 0} categories`;
+      document.getElementById("kpiHighStore").textContent = k.highest_store.name;
+      document.getElementById("kpiHighStoreSub").textContent = fmtFullINR(k.highest_store.value);
+      document.getElementById("kpiLowStore").textContent = k.lowest_store.name;
+      document.getElementById("kpiLowStoreSub").textContent = fmtFullINR(k.lowest_store.value);
+      document.getElementById("kpiBestProd").textContent = k.best_product.name;
+      document.getElementById("kpiBestProdSub").textContent = `${k.best_product.value.toLocaleString("en-IN")} units sold`;
+      document.getElementById("kpiPeakHour").textContent =
+        k.peak_hour.name !== "N/A" ? `${k.peak_hour.name}:00–${k.peak_hour.name}:59` : "N/A";
+      document.getElementById("kpiPeakHourSub").textContent = fmtFullINR(k.peak_hour.value);
+      document.getElementById("kpiAlerts").textContent = k.alert_count;
+      const alertSub = document.getElementById("kpiAlertsSub");
+      alertSub.textContent = k.alert_count > 0
+        ? `Action required (≥${ds.alert_threshold || 10}% drop)`
+        : `No drops ≥${ds.alert_threshold || 10}%`;
+      alertSub.className = "kpi-sub " + (k.alert_count > 0 ? "alert" : "ok");
+
+      // Chart Titles
+      const topN = ds.top_n || 10;
+      document.getElementById("storeChartTitle").textContent = `Top ${topN} Stores by Revenue`;
+      document.getElementById("productChartTitle").textContent = `Top ${topN} Best-Selling Products (Units)`;
+
+      // Update Charts
+      charts.store.data.labels = data.top_stores.map(d => d.name);
+      charts.store.data.datasets[0].data = data.top_stores.map(d => d.value);
+      charts.store.update();
+
+      charts.product.data.labels = data.top_products.map(d => d.name);
+      charts.product.data.datasets[0].data = data.top_products.map(d => d.value);
+      charts.product.update();
+
+      charts.category.data.labels = data.categories.map(d => d.name);
+      charts.category.data.datasets[0].data = data.categories.map(d => d.value);
+      charts.category.update();
+
+      charts.daily.data.labels = data.daily.map(d => d.name);
+      charts.daily.data.datasets[0].data = data.daily.map(d => d.value);
+      charts.daily.update();
+
+      charts.hourly.data.labels = data.hourly.map(d => d.name + ":00");
+      charts.hourly.data.datasets[0].data = data.hourly.map(d => d.value);
+      charts.hourly.update();
+
+      // Summary Tables
+      document.querySelector("#tblTopStores tbody").innerHTML = data.top_stores
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${fmtFullINR(r.value)}</td></tr>`).join("") ||
+        `<tr><td colspan="3" style="color:var(--muted);">No data</td></tr>`;
+      document.querySelector("#tblBottomStores tbody").innerHTML = data.bottom_stores
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${fmtFullINR(r.value)}</td></tr>`).join("") ||
+        `<tr><td colspan="3" style="color:var(--muted);">No data</td></tr>`;
+      document.querySelector("#tblTopProducts tbody").innerHTML = data.top_products
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${r.value.toLocaleString("en-IN")}</td></tr>`).join("") ||
+        `<tr><td colspan="3" style="color:var(--muted);">No data</td></tr>`;
+      document.querySelector("#tblDaily tbody").innerHTML = data.daily
+        .map(r => {
+          const ch = r.change_percent === null ? "—" : `${r.change_percent > 0 ? "+" : ""}${r.change_percent.toFixed(2)}%`;
+          const cls = r.change_percent === null ? "" : (r.change_percent < 0 ? "neg" : "pos");
+          return `<tr><td>${esc(r.name)}</td><td class="num">${fmtFullINR(r.value)}</td><td class="num ${cls}">${ch}</td></tr>`;
+        }).join("") || `<tr><td colspan="3" style="color:var(--muted);">No data</td></tr>`;
+
+      // Raw / Filtered Table + Preview
+      renderGenericTable("tblRaw", data.table.columns, data.table.rows);
+      renderGenericTable("stagedPreviewTable", data.table.columns, data.table.rows);
+      document.getElementById("pageInfo").textContent =
+        `Page ${data.table.page} of ${data.table.total_pages} · ${data.table.total_rows.toLocaleString("en-IN")} matching rows`;
+      document.getElementById("prevPageBtn").disabled = data.table.page <= 1;
+      document.getElementById("nextPageBtn").disabled = data.table.page >= data.table.total_pages;
+
+      // Management Decisions
+      const topCat = data.categories[0] || { name: "N/A", value: 0 };
+      document.querySelector("#tblDecisions tbody").innerHTML = `
+        <tr><td>High revenue stores</td><td>${esc(k.highest_store.name)} (${fmtFullINR(k.highest_store.value)})</td><td>Study successful strategies for replication across other stores.</td></tr>
+        <tr><td>Low revenue stores</td><td>${esc(k.lowest_store.name)} (${fmtFullINR(k.lowest_store.value)})</td><td>Investigate local demand, pricing, and store operations.</td></tr>
+        <tr><td>High-demand products</td><td>${esc(k.best_product.name)} (${k.best_product.value.toLocaleString("en-IN")} units)</td><td>Review inventory allocation after verifying live stock levels.</td></tr>
+        <tr><td>High-revenue categories</td><td>${esc(topCat.name)} (${fmtFullINR(topCat.value)})</td><td>Prioritize marketing campaigns and stock allocation.</td></tr>
+        <tr><td>Peak sales hour</td><td>${k.peak_hour.name !== "N/A" ? k.peak_hour.name + ":00–" + k.peak_hour.name + ":59" : "N/A"}</td><td>Align staffing schedules to peak demand windows.</td></tr>
+        <tr><td>Daily sales decline</td><td>${k.alert_count} alert(s) at ${ds.alert_threshold || 10}% threshold</td><td>Investigate any material day-over-day drop before corrective action.</td></tr>
+      `;
+    }
+
+    // Boot
+    initCharts();
+    if (state.schema) {
+      loadSchemaIntoUI(state.schema);
+    }
+    renderDashboard(state.data);
   </script>
 </body>
 </html>
